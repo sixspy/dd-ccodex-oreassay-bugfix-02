@@ -37,7 +37,20 @@ def list_lots(
             q += " AND l.status=?"
             args.append(status)
         q += " ORDER BY l.id DESC"
-        return rows_to_list(conn.execute(q, args).fetchall())
+        rows = rows_to_list(conn.execute(q, args).fetchall())
+        # 矿批页对账：暴露未封样却已出正式证的漂移与待封样数。
+        for item in rows:
+            item["draft_samples"] = conn.execute(
+                "SELECT COUNT(*) c FROM sample_seals WHERE lot_id=? AND status='draft'",
+                (item["id"],),
+            ).fetchone()["c"]
+            item["unsealed_official_certs"] = conn.execute(
+                "SELECT COUNT(*) c FROM grade_certs gc JOIN sample_seals ss ON ss.id=gc.sample_id "
+                "WHERE ss.lot_id=? AND gc.cert_kind='official' AND gc.status='active' "
+                "AND ss.status!='sealed'",
+                (item["id"],),
+            ).fetchone()["c"]
+        return rows
 
 
 @router.get("/{lot_id}")

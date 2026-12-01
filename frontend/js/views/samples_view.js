@@ -6,6 +6,9 @@ window.OASamples = {
       const q = this.filter.trim().toLowerCase();
       if (!q) return this.rows;
       return this.rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q));
+    },
+    driftSamples() {
+      return this.rows.filter((r) => r.status !== "sealed" && (r.official_certs || 0) > 0);
     }
   },
   watch: { refreshKey() { this.load(); } },
@@ -18,6 +21,7 @@ window.OASamples = {
       finally { this.loading = false; }
     },
     rowClass(row) {
+      if (row.status !== "sealed" && (row.official_certs || 0) > 0) return "row-bad";
       const s = row.status;
       if (s === "sealed" || s === "locked" || s === "posted" || s === "released") return "row-ok";
       if (s === "draft" || s === "open" || s === "running") return "row-warn";
@@ -32,13 +36,16 @@ window.OASamples = {
       <input class="filter-input" v-model="filter" placeholder="筛选关键字…" />
     </div>
     <div class="msg err" v-if="err">{{ err }}</div>
+    <div class="msg err" v-if="driftSamples.length">
+      出证校验修复口径：{{ driftSamples.length }} 个矿样未封样却已挂正式品位证，须整笔回滚。
+    </div>
     <p class="hint" v-if="loading">加载中…</p>
     <div class="table-wrap" v-else>
       <table class="data-table">
-        <thead><tr><th>code</th><th>lot_code</th><th>status</th><th>weight_kg</th><th>sealed_at</th></tr></thead>
+        <thead><tr><th>code</th><th>lot_code</th><th>status</th><th>weight_kg</th><th>sealed_at</th><th>正式证</th><th>影子草案</th></tr></thead>
         <tbody>
           <tr v-for="row in filtered" :key="row.id" :class="rowClass(row)">
-            <td>{{ row.code }}</td><td>{{ row.lot_code }}</td><td>{{ row.status }}</td><td>{{ row.weight_kg }}</td><td>{{ row.sealed_at }}</td>
+            <td>{{ row.code }}</td><td>{{ row.lot_code }}</td><td>{{ row.status }}</td><td>{{ row.weight_kg }}</td><td>{{ row.sealed_at }}</td><td>{{ row.official_certs }}</td><td>{{ row.shadow_certs }}</td>
           </tr>
         </tbody>
       </table>
@@ -48,6 +55,7 @@ window.OASamples = {
     <section class="panel help">
       <h3>业务提示</h3>
       <p>矿批取样后须先封样冻结，才能出具正式品位证并回写交割吨位。</p>
+      <p>未封样出证整笔拒写回滚；影子草案待封样校验恢复后原子升正。</p>
       <p>扣湿锁定后方可交割；交割回写后方可发运放行。</p>
     </section>
   </div>`

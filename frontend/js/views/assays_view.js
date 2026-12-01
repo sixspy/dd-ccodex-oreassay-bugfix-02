@@ -6,6 +6,9 @@ window.OAAssays = {
       const q = this.filter.trim().toLowerCase();
       if (!q) return this.rows;
       return this.rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q));
+    },
+    draftRuns() {
+      return this.rows.filter((r) => r.sample_status !== "sealed");
     }
   },
   watch: { refreshKey() { this.load(); } },
@@ -18,6 +21,7 @@ window.OAAssays = {
       finally { this.loading = false; }
     },
     rowClass(row) {
+      if (row.sample_status !== "sealed" && row.status === "completed") return "row-bad";
       const s = row.status;
       if (s === "sealed" || s === "locked" || s === "posted" || s === "released") return "row-ok";
       if (s === "draft" || s === "open" || s === "running") return "row-warn";
@@ -32,13 +36,16 @@ window.OAAssays = {
       <input class="filter-input" v-model="filter" placeholder="筛选关键字…" />
     </div>
     <div class="msg err" v-if="err">{{ err }}</div>
+    <div class="msg err" v-if="draftRuns.length">
+      出证校验修复口径：{{ draftRuns.length }} 张化验单对应矿样未封样，其品位不得进入正式出证。
+    </div>
     <p class="hint" v-if="loading">加载中…</p>
     <div class="table-wrap" v-else>
       <table class="data-table">
-        <thead><tr><th>code</th><th>sample_code</th><th>status</th><th>cu_pct</th><th>fe_pct</th></tr></thead>
+        <thead><tr><th>code</th><th>sample_code</th><th>sample_status</th><th>status</th><th>cu_pct</th><th>fe_pct</th></tr></thead>
         <tbody>
           <tr v-for="row in filtered" :key="row.id" :class="rowClass(row)">
-            <td>{{ row.code }}</td><td>{{ row.sample_code }}</td><td>{{ row.status }}</td><td>{{ row.cu_pct }}</td><td>{{ row.fe_pct }}</td>
+            <td>{{ row.code }}</td><td>{{ row.sample_code }}</td><td>{{ row.sample_status }}</td><td>{{ row.status }}</td><td>{{ row.cu_pct }}</td><td>{{ row.fe_pct }}</td>
           </tr>
         </tbody>
       </table>
@@ -48,6 +55,7 @@ window.OAAssays = {
     <section class="panel help">
       <h3>业务提示</h3>
       <p>矿批取样后须先封样冻结，才能出具正式品位证并回写交割吨位。</p>
+      <p>未封样化验单仅可留影子草案，不得出具正式品位证。</p>
       <p>扣湿锁定后方可交割；交割回写后方可发运放行。</p>
     </section>
   </div>`

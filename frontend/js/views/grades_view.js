@@ -1,11 +1,14 @@
 window.OAGrades = {
   props: ["refreshKey"],
-  data() { return { rows: [], err: "", loading: false, filter: "" }; },
+  data() { return { rows: [], integrity: null, err: "", loading: false, filter: "" }; },
   computed: {
     filtered() {
       const q = this.filter.trim().toLowerCase();
       if (!q) return this.rows;
       return this.rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q));
+    },
+    driftRows() {
+      return this.rows.filter((r) => r.cert_kind === "official" && r.status === "active" && r.sample_status !== "sealed");
     }
   },
   watch: { refreshKey() { this.load(); } },
@@ -13,11 +16,18 @@ window.OAGrades = {
   methods: {
     async load() {
       this.loading = true;
-      try { this.rows = await OAApi.grades(); this.err = ""; }
+      try {
+        this.rows = await OAApi.grades();
+        this.integrity = await OAApi.gradeIntegrity();
+        this.err = "";
+      }
       catch (e) { this.err = e.message; }
       finally { this.loading = false; }
     },
     rowClass(row) {
+      if (row.cert_kind === "official" && row.status === "active" && row.sample_status !== "sealed") {
+        return "row-bad";
+      }
       const s = row.status;
       if (s === "sealed" || s === "locked" || s === "posted" || s === "released") return "row-ok";
       if (s === "draft" || s === "open" || s === "running") return "row-warn";
@@ -32,22 +42,26 @@ window.OAGrades = {
       <input class="filter-input" v-model="filter" placeholder="筛选关键字…" />
     </div>
     <div class="msg err" v-if="err">{{ err }}</div>
+    <div class="msg err" v-if="driftRows.length">
+      出证校验修复口径：{{ driftRows.length }} 张正式证对应矿样未封样，须整笔回滚，不得计入正式齐套。
+    </div>
     <p class="hint" v-if="loading">加载中…</p>
     <div class="table-wrap" v-else>
       <table class="data-table">
-        <thead><tr><th>code</th><th>sample_code</th><th>cert_kind</th><th>cu_grade</th><th>status</th></tr></thead>
+        <thead><tr><th>code</th><th>sample_code</th><th>sample_status</th><th>cert_kind</th><th>cu_grade</th><th>status</th></tr></thead>
         <tbody>
           <tr v-for="row in filtered" :key="row.id" :class="rowClass(row)">
-            <td>{{ row.code }}</td><td>{{ row.sample_code }}</td><td>{{ row.cert_kind }}</td><td>{{ row.cu_grade }}</td><td>{{ row.status }}</td>
+            <td>{{ row.code }}</td><td>{{ row.sample_code }}</td><td>{{ row.sample_status }}</td><td>{{ row.cert_kind }}</td><td>{{ row.cu_grade }}</td><td>{{ row.status }}</td>
           </tr>
         </tbody>
       </table>
       <p class="foot" v-if="!filtered.length">暂无记录。</p>
-      <p class="foot">共 {{ filtered.length }} 条 · 接口 /api/grades</p>
+      <p class="foot">共 {{ filtered.length }} 条 · 接口 /api/grades · 对账 /api/grades/integrity {{ integrity ? integrity.status : "" }}</p>
     </div>
     <section class="panel help">
       <h3>业务提示</h3>
       <p>矿批取样后须先封样冻结，才能出具正式品位证并回写交割吨位。</p>
+      <p>未封样出证整笔拒写回滚，正式行零增；影子草案待封样校验恢复后原子升正。</p>
       <p>扣湿锁定后方可交割；交割回写后方可发运放行。</p>
     </section>
   </div>`

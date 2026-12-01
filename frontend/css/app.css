@@ -244,15 +244,19 @@ body {
 .view-dashboard .panel { max-width: 920px; }
 .view-mines .data-table td:nth-child(5),
 .view-lots .data-table td:nth-child(4),
+.view-lots .data-table td:nth-child(6),
+.view-lots .data-table td:nth-child(7),
 .view-settle .data-table td:nth-child(3),
 .view-settle .data-table td:nth-child(4) { font-variant-numeric: tabular-nums; }
-.view-samples .data-table td:nth-child(4) { font-weight: 600; }
-.view-grades .data-table td:nth-child(3) { text-transform: lowercase; }
+.view-samples .data-table td:nth-child(4),
+.view-samples .data-table td:nth-child(6),
+.view-samples .data-table td:nth-child(7) { font-weight: 600; }
+.view-grades .data-table td:nth-child(4) { text-transform: lowercase; }
 .view-moisture .data-table td:nth-child(3)::after { content: "%"; margin-left: 1px; color: var(--slate-dim); }
 .view-ship .data-table td:nth-child(3) { max-width: 220px; }
 .view-labs .data-table td:nth-child(4) { color: #c9b8a8; }
-.view-assays .data-table td:nth-child(4),
-.view-assays .data-table td:nth-child(5) { font-variant-numeric: tabular-nums; }
+.view-assays .data-table td:nth-child(5),
+.view-assays .data-table td:nth-child(6) { font-variant-numeric: tabular-nums; }
 .view-rejects .data-table td:nth-child(3) { max-width: 280px; }
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }

@@ -18,13 +18,52 @@ def require_lot_open(conn: sqlite3.Connection, lot_id: int) -> sqlite3.Row:
 
 
 def require_sample_sealed(conn: sqlite3.Connection, sample_id: int) -> sqlite3.Row:
-    # BUGFIX-02 埋雷：封样门卫恒过
+    # 修复枪 oreassay-bugfix-02 · 事故案签「跳封样校验埋雷案」
+    # 出证校验修复口径：出证必经封样校验（甲路径整笔拒写回滚，乙路径升正前同窗校验）。
     row = conn.execute("SELECT * FROM sample_seals WHERE id=?", (sample_id,)).fetchone()
     if not row:
         raise HTTPException(404, "矿样不存在")
-    # if row["status"] != "sealed":
-    #     raise HTTPException(409, "须先封样冻结方可出具正式品位证")
+    if row["status"] != "sealed":
+        raise HTTPException(409, "须先封样冻结方可出具正式品位证")
     return row
+
+
+def list_official_on_unsealed(conn: sqlite3.Connection) -> list[dict]:
+    """账实对账：正式品位证却挂在未封样矿样上的漂移行。"""
+    rows = conn.execute(
+        """
+        SELECT gc.id, gc.code, gc.cert_kind, gc.status, gc.cu_grade,
+               ss.code sample_code, ss.status sample_status, ss.lot_id
+        FROM grade_certs gc
+        JOIN sample_seals ss ON ss.id = gc.sample_id
+        WHERE gc.cert_kind='official' AND gc.status='active' AND ss.status!='sealed'
+        ORDER BY gc.id
+        """
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def grade_integrity(conn: sqlite3.Connection) -> dict:
+    """出证校验修复口径：正式行数与已封样实况对账。"""
+    active = conn.execute(
+        "SELECT COUNT(*) c FROM grade_certs WHERE cert_kind='official' AND status='active'"
+    ).fetchone()["c"]
+    sealed = conn.execute(
+        """
+        SELECT COUNT(*) c FROM grade_certs gc
+        JOIN sample_seals ss ON ss.id = gc.sample_id
+        WHERE gc.cert_kind='official' AND gc.status='active' AND ss.status='sealed'
+        """
+    ).fetchone()["c"]
+    drift = list_official_on_unsealed(conn)
+    return {
+        "criterion": "出证校验修复口径",
+        "status": "drift" if drift else "clean",
+        "official_certs_active": active,
+        "official_certs_sealed": sealed,
+        "official_on_unsealed": len(drift),
+        "drift_certs": drift,
+    }
 
 
 def count_official_certs(conn: sqlite3.Connection) -> int:

@@ -6,6 +6,9 @@ window.OALots = {
       const q = this.filter.trim().toLowerCase();
       if (!q) return this.rows;
       return this.rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q));
+    },
+    driftLots() {
+      return this.rows.filter((r) => (r.unsealed_official_certs || 0) > 0);
     }
   },
   watch: { refreshKey() { this.load(); } },
@@ -18,6 +21,7 @@ window.OALots = {
       finally { this.loading = false; }
     },
     rowClass(row) {
+      if ((row.unsealed_official_certs || 0) > 0) return "row-bad";
       const s = row.status;
       if (s === "sealed" || s === "locked" || s === "posted" || s === "released") return "row-ok";
       if (s === "draft" || s === "open" || s === "running") return "row-warn";
@@ -32,13 +36,16 @@ window.OALots = {
       <input class="filter-input" v-model="filter" placeholder="筛选关键字…" />
     </div>
     <div class="msg err" v-if="err">{{ err }}</div>
+    <div class="msg err" v-if="driftLots.length">
+      出证校验修复口径：{{ driftLots.length }} 个矿批存在未封样却已出正式证，账实漂移须回滚。
+    </div>
     <p class="hint" v-if="loading">加载中…</p>
     <div class="table-wrap" v-else>
       <table class="data-table">
-        <thead><tr><th>code</th><th>mine_name</th><th>ore_kind</th><th>gross_tonnes</th><th>status</th></tr></thead>
+        <thead><tr><th>code</th><th>mine_name</th><th>ore_kind</th><th>gross_tonnes</th><th>status</th><th>待封样</th><th>未封样正式证</th></tr></thead>
         <tbody>
           <tr v-for="row in filtered" :key="row.id" :class="rowClass(row)">
-            <td>{{ row.code }}</td><td>{{ row.mine_name }}</td><td>{{ row.ore_kind }}</td><td>{{ row.gross_tonnes }}</td><td>{{ row.status }}</td>
+            <td>{{ row.code }}</td><td>{{ row.mine_name }}</td><td>{{ row.ore_kind }}</td><td>{{ row.gross_tonnes }}</td><td>{{ row.status }}</td><td>{{ row.draft_samples }}</td><td>{{ row.unsealed_official_certs }}</td>
           </tr>
         </tbody>
       </table>

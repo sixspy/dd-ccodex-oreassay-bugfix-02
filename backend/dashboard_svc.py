@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from auth import current_user
 from db import PRODUCT_META, connect
 from models import H3_CANDIDATES, SKELETON
+from policies import grade_integrity
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
@@ -29,6 +30,7 @@ def dashboard(user=Depends(current_user)):
         settle_posted = c("SELECT COUNT(*) FROM settle_tonnes WHERE status='posted'")
         ship_released = c("SELECT COUNT(*) FROM ship_releases WHERE status='released'")
         pending_assay = c("SELECT COUNT(*) FROM assay_runs WHERE status='running'")
+        integrity = grade_integrity(conn)
         return {
             "product": PRODUCT_META["name"],
             "domain": PRODUCT_META["domain"],
@@ -41,6 +43,8 @@ def dashboard(user=Depends(current_user)):
             "samples_sealed": samples_sealed,
             "samples_draft": samples_draft,
             "official_grade_certs": official_certs,
+            "official_grade_certs_sealed": integrity["official_certs_sealed"],
+            "grade_integrity": integrity,
             "moisture_locked": moisture_locked,
             "settle_posted": settle_posted,
             "ship_released": ship_released,

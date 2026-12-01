@@ -40,7 +40,18 @@ def list_samples(
             q += " AND s.status=?"
             args.append(status)
         q += " ORDER BY s.id DESC"
-        return rows_to_list(conn.execute(q, args).fetchall())
+        rows = rows_to_list(conn.execute(q, args).fetchall())
+        # 封样页对账：暴露未封样矿样上已挂的正式证，禁假绿。
+        for item in rows:
+            item["official_certs"] = conn.execute(
+                "SELECT COUNT(*) c FROM grade_certs WHERE sample_id=? AND cert_kind='official'",
+                (item["id"],),
+            ).fetchone()["c"]
+            item["shadow_certs"] = conn.execute(
+                "SELECT COUNT(*) c FROM grade_certs WHERE sample_id=? AND cert_kind='shadow'",
+                (item["id"],),
+            ).fetchone()["c"]
+        return rows
 
 
 @router.get("/{sample_id}")
